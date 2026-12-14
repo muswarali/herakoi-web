@@ -1,6 +1,3 @@
-// components/Controls.js
-// This component provides user controls to upload an image and initialize audio playback (synthesizer).
-
 import React from 'react';
 import { Button, Stack } from '@mui/material'; // Material UI components
 import * as Tone from 'tone'; // Tone.js library for audio synthesis

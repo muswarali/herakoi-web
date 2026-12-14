@@ -1,7 +1,3 @@
-// hooks/useHandDetection.js
-// This custom hook manages hand tracking, canvas drawing, and color-to-sound sonification
-// using MediaPipe Hands and Tone.js.
-
 import { useEffect, useRef, useCallback } from 'react';
 import { Camera } from '@mediapipe/camera_utils'; // MediaPipe helper for webcam input
 import { HAND_CONNECTIONS, Hands } from '@mediapipe/hands'; // MediaPipe Hands solution
@@ -23,53 +19,76 @@ import * as Tone from 'tone'; // Tone.js for audio generation
  * - Draws the uploaded image and hand landmarks on the canvas.
  * - Detects fingertip (index finger) color and triggers corresponding audio notes.
  */
-const useHandDetection = ({ webcamRef, canvasRef, image, isAudioInitialized, synthRef }) => {
+const useHandDetection = ({ webcamRef, canvasRef, image, isAudioInitialized, synthRef, pitchAdvisor, pitchAddon }) => {
   const handsRef = useRef(null); // Reference to the MediaPipe Hands instance
   const lastProcessedRef = useRef(Date.now()); // To throttle the processing rate (every 80ms)
+
+
 
   /**
    * Draws the uploaded background image onto the canvas, scaled to fit while maintaining aspect ratio.
    */
-  const drawBackgroundImage = useCallback(() => {
-    if (canvasRef.current && image) {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext('2d');
-      const img = new Image();
-      img.src = image;
-      img.onload = () => {
-        const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
-        const x = (canvas.width / 2) - (img.width / 2) * scale;
-        const y = (canvas.height / 2) - (img.height / 2) * scale;
+ const drawBackgroundImage = useCallback(() => {
+  if (canvasRef.current && image) {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.src = image;
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
-      };
-    }
-  }, [image, canvasRef]);
+    console.log(image)
+
+    img.onload = () => {
+      const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+      const x = (canvas.width / 2) - (img.width / 2) * scale;
+      const y = (canvas.height / 2) - (img.height / 2) * scale;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear the previous image
+      ctx.drawImage(img, x, y, img.width * scale, img.height * scale); // Draw the new image
+    };
+  }
+}, [image, canvasRef]);
+
+
 
   /**
    * Converts RGB color values to HSV color space.
    * Useful to map hue/brightness to pitch and volume for sonification.
    */
   const rgbToHsv = (r, g, b) => {
-    r /= 255; g /= 255; b /= 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    let h, s, v = max;
-    const d = max - min;
-    s = max === 0 ? 0 : d / max;
-
-    if (max === min) {
-      h = 0;
-    } else {
-      switch (max) {
-        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-        case g: h = (b - r) / d + 2; break;
-        case b: h = (r - g) / d + 4; break;
-        default: h = 0;
+    // Normalize RGB values to [0, 1]
+    r = r / 255;
+    g = g / 255;
+    b = b / 255;
+  
+    // Find the maximum and minimum values of the normalized RGB components
+    const cMax = Math.max(r, g, b);
+    const cMin = Math.min(r, g, b);
+    const delta = cMax - cMin;
+  
+    // Calculate Hue (H)
+    let h = 0;
+    if (delta !== 0) {
+      if (cMax === r) {
+        h = (60 * ((g - b) / delta) + 360) % 360;
+      } else if (cMax === g) {
+        h = (60 * ((b - r) / delta) + 120) % 360;
+      } else if (cMax === b) {
+        h = (60 * ((r - g) / delta) + 240) % 360;
       }
-      h /= 6;
     }
-    return [h * 360, s * 100, v * 100];
+  
+    // Truncate the hue to 80% of the full range (0 to 288 degrees)
+    h = h < 288 ? h : 0;
+  
+    // Calculate Saturation (S)
+    const s = cMax === 0 ? 0 : delta / cMax;
+  
+    // Value is the maximum RGB component (brightness)
+    const v = cMax;
+
+    console.log(`Hue: ${h}, Saturation: ${s}, Brightness: ${v}`);
+  
+    return [ h, s * 100 , v ];
   };
 
   /**
@@ -92,20 +111,39 @@ const useHandDetection = ({ webcamRef, canvasRef, image, isAudioInitialized, syn
           ).data; // Get the color under fingertip
 
           const [r, g, b] = pixelData;
-          const hsv = rgbToHsv(r, g, b); // Convert to HSV
 
-          const pitch = Tone.Frequency(hsv[0] /5 + 10 , 'midi').toNote(); // Map hue to musical note
-          const volume = hsv[2] /100; // Map brightness to volume
+          // Ensure valid color data: check if the color is NaN or near black (0, 0, 0)
+          if (isNaN(r) || isNaN(g) || isNaN(b) || (r === 0 && g === 0 && b === 0)) {
+            console.log('Invalid color data detected, skipping sonification.');
+            return; // Skip processing if the color data is invalid (black or NaN)
+          }
+
+          // Convert RGB to HSV
+          const hsv = rgbToHsv(r, g, b);
+
+          // Debugging logs to verify the extracted RGB values and calculated HSV values
+          console.log(`Extracted RGB: ${r}, ${g}, ${b} -> HSV: ${hsv[0]}, ${hsv[1]}, ${hsv[2]}`);
+
+          // const pitch_advisor = pitchAdvisor;
+          // const pitch_addon = pitchAddon;
+            console.log(pitchAddon);
+  console.log(pitchAdvisor);
+
+          // Map hue to pitch (musical note) and brightness to volume
+          const pitch = Tone.Frequency(hsv[0] / pitchAdvisor + pitchAddon , 'midi').toNote(); // Map hue to musical note
+          const volume = hsv[2]; // Map brightness to volume
+
+          console.log(`Hue: ${hsv[0]}, Brightness: ${hsv[2]}, Pitch: ${pitch}, Volume: ${volume}`);
 
           if (synthRef.current) {
             synthRef.current.triggerAttackRelease(pitch, '8n', undefined, volume);
           }
         }
       }
-    }, 20); // Delay for smoother processing
+    }, 30); // Delay for smoother processing
 
     return () => clearTimeout(timer);
-  }, [isAudioInitialized, canvasRef, synthRef]);
+  }, [isAudioInitialized, canvasRef, synthRef, pitchAddon,pitchAdvisor]);
 
   /**
    * Handles results from MediaPipe Hands.
@@ -114,7 +152,7 @@ const useHandDetection = ({ webcamRef, canvasRef, image, isAudioInitialized, syn
   const onResults = useCallback((results) => {
     const now = Date.now();
 
-    if (now - lastProcessedRef.current > 90) { // Throttle frame processing
+    if (now - lastProcessedRef.current > 20) { // Throttle frame processing
       lastProcessedRef.current = now;
 
       if (!canvasRef.current) return;
