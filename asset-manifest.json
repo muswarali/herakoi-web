@@ -1,0 +1,17 @@
+{
+  "files": {
+    "main.css": "/herakoi-web/static/css/main.e6c13ad2.css",
+    "main.js": "/herakoi-web/static/js/main.8ba1170b.js",
+    "static/js/453.cd5db962.chunk.js": "/herakoi-web/static/js/453.cd5db962.chunk.js",
+    "static/media/logo192.png": "/herakoi-web/static/media/logo192.971de46a9fe04395ee99.png",
+    "static/media/infn.png": "/herakoi-web/static/media/infn.7dbd9ce92a048f39fdfd.png",
+    "index.html": "/herakoi-web/index.html",
+    "main.e6c13ad2.css.map": "/herakoi-web/static/css/main.e6c13ad2.css.map",
+    "main.8ba1170b.js.map": "/herakoi-web/static/js/main.8ba1170b.js.map",
+    "453.cd5db962.chunk.js.map": "/herakoi-web/static/js/453.cd5db962.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.e6c13ad2.css",
+    "static/js/main.8ba1170b.js"
+  ]
+}
