@@ -66,7 +66,7 @@ src/
 
 ## 🌍 Live Demo
 
-> Coming soon via Vercel or Netlify deployment 🚀
+https://muswarali.github.io/herakoi-web/  🚀
 
 ---
 
